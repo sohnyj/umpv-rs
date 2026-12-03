@@ -11,6 +11,7 @@ use windows_sys::Win32::Foundation::{FALSE, HWND};
 use windows_sys::Win32::UI::WindowsAndMessaging::{self, SW_RESTORE};
 use windows_sys::core::w;
 
+use crate::command_line::LocalFile;
 use crate::pipe::Pipe;
 
 #[derive(Debug)]
@@ -40,11 +41,11 @@ const POLL_INTERVAL: Duration = Duration::from_millis(5);
 pub(crate) struct Process(Child);
 
 impl Process {
-    pub(crate) fn launch(mpv_path: &Path, pipe: &Pipe, file: &str) -> Result<Self, Error> {
+    pub(crate) fn launch(mpv_path: &Path, pipe: &Pipe, file: &LocalFile) -> Result<Self, Error> {
         let child = Command::new(mpv_path)
             .arg(format!("--input-ipc-server={}", pipe.path()))
             .arg("--")
-            .arg(file)
+            .arg(file.as_str())
             .spawn()
             .map_err(Error::SpawnFailed)?;
         // SAFETY: No pointer arguments. Invalid process id only fails call.

@@ -135,10 +135,10 @@ fn open_in_mpv(
     // Showing an error here would hold the lock until its message box is closed.
     let _lock_guard = lock::acquire()?;
 
-    match pipe.send_loadfile(file.as_str(), loadfile_flags)? {
+    match pipe.send_loadfile(file, loadfile_flags)? {
         SendOutcome::Sent { server_pid } => Ok(server_pid),
         SendOutcome::NoServer => {
-            mpv::Process::launch(mpv_path, pipe, file.as_str())?.wait_for_ipc_server(pipe)?;
+            mpv::Process::launch(mpv_path, pipe, file)?.wait_for_ipc_server(pipe)?;
             Ok(None)
         }
     }
