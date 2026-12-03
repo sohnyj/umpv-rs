@@ -11,7 +11,7 @@ use std::ptr;
 use windows_sys::Win32::UI::WindowsAndMessaging::{self, MB_OK};
 use windows_sys::core::w;
 
-use crate::command_line::{Command, LoadfileFlags, LocalFile};
+use crate::command_line::{Command, LoadfileFlags, LocalFile, ShellOpenCommand};
 use crate::pipe::{Pipe, SendOutcome};
 use crate::registry::Unregistered;
 
@@ -103,7 +103,7 @@ fn mpv_path() -> PathBuf {
 }
 
 fn register(loadfile_flags: LoadfileFlags) -> Result<(), Error> {
-    let shell_open_command = command_line::shell_open_command(&umpv_path(), loadfile_flags);
+    let shell_open_command = ShellOpenCommand::new(&umpv_path(), loadfile_flags);
     let extension_count = registry::register(&shell_open_command)?;
     show_message(&format!(
         "Registered extensions: {extension_count}\nloadfile: {loadfile_flags}"
