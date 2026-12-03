@@ -73,16 +73,22 @@ fn query_server_pid(stream: &File) -> Option<ProcessId> {
     Some(ProcessId(pid))
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+enum CommandName {
+    Loadfile,
+}
+
 /// Array commands do not expand properties, so the file name reaches mpv as is.
 #[derive(Serialize)]
 struct LoadfileCommand<'a> {
-    command: (&'static str, &'a LocalFile, LoadfileFlags),
+    command: (CommandName, &'a LocalFile, LoadfileFlags),
 }
 
 impl<'a> LoadfileCommand<'a> {
     fn new(file: &'a LocalFile, loadfile_flags: LoadfileFlags) -> Self {
         Self {
-            command: ("loadfile", file, loadfile_flags),
+            command: (CommandName::Loadfile, file, loadfile_flags),
         }
     }
 
