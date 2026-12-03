@@ -129,6 +129,12 @@ impl LocalFile {
     }
 }
 
+impl Serialize for LocalFile {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.0)
+    }
+}
+
 impl TryFrom<&str> for LocalFile {
     type Error = Error;
 

@@ -15,7 +15,7 @@ use windows_sys::Win32::Storage::FileSystem::SECURITY_IDENTIFICATION;
 use windows_sys::Win32::System::Pipes::{self, NMPWAIT_NOWAIT};
 use windows_sys::Win32::System::RemoteDesktop;
 
-use crate::command_line::LoadfileFlags;
+use crate::command_line::{LoadfileFlags, LocalFile};
 
 #[derive(Debug)]
 pub(crate) enum Error {
@@ -75,11 +75,11 @@ fn query_server_pid(stream: &File) -> Option<u32> {
 /// Array commands do not expand properties, so the file name reaches mpv as is.
 #[derive(Serialize)]
 struct LoadfileCommand<'a> {
-    command: (&'static str, &'a str, LoadfileFlags),
+    command: (&'static str, &'a LocalFile, LoadfileFlags),
 }
 
 impl<'a> LoadfileCommand<'a> {
-    fn new(file: &'a str, loadfile_flags: LoadfileFlags) -> Self {
+    fn new(file: &'a LocalFile, loadfile_flags: LoadfileFlags) -> Self {
         Self {
             command: ("loadfile", file, loadfile_flags),
         }
@@ -154,7 +154,7 @@ impl Pipe {
 
     pub(crate) fn send_loadfile(
         &self,
-        file: &str,
+        file: &LocalFile,
         loadfile_flags: LoadfileFlags,
     ) -> Result<SendOutcome, Error> {
         let Some(mut stream) = self.connect()? else {
