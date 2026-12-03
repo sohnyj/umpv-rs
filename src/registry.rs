@@ -52,7 +52,6 @@ impl error::Error for Error {}
 
 const FILE_ASSOCIATIONS_SUBKEY: &str = r"Software\Clients\Media\mpv\Capabilities\FileAssociations";
 const CLASSES_SUBKEY: &str = r"Software\Classes";
-/// A registry key's unnamed default value.
 const DEFAULT_VALUE_NAME: &str = "";
 
 fn is_not_found(error: &windows_result::Error) -> bool {
@@ -135,7 +134,6 @@ impl FileAssociations {
             .map(Self)
     }
 
-    /// The ProgID comes by value, so a string is built only where one is compared.
     fn extensions(
         &self,
         accept_prog_id: impl Fn(Value) -> bool,

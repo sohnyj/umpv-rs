@@ -45,10 +45,7 @@ impl fmt::Display for Error {
 impl error::Error for Error {}
 
 pub(crate) enum SendOutcome {
-    Sent {
-        /// Absent when querying it failed.
-        server_pid: Option<ProcessId>,
-    },
+    Sent { server_pid: Option<ProcessId> },
     NoServer,
 }
 
@@ -144,7 +141,6 @@ impl Pipe {
             .open(&self.0)
     }
 
-    /// `Ok(None)` when no server is listening.
     fn connect(&self) -> Result<Option<File>, Error> {
         let timeout_at = Instant::now() + CONNECT_TIMEOUT;
 

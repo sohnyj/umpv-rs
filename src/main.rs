@@ -134,8 +134,6 @@ fn unregister() -> Result<(), Error> {
     Ok(())
 }
 
-/// `None` when nothing needs raising: a new mpv raises its own window, and an
-/// unidentified instance cannot be found.
 fn open_in_mpv(
     pipe: &Pipe,
     mpv_path: &Path,

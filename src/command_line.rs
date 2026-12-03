@@ -157,7 +157,6 @@ pub(crate) enum Command {
     },
     Unregister,
     Open {
-        /// The shell passes one file per invocation; extra files are ignored.
         file: Option<LocalFile>,
         loadfile_flags: LoadfileFlags,
     },
@@ -205,7 +204,6 @@ impl Command {
 pub(crate) struct ShellOpenCommand(String);
 
 impl ShellOpenCommand {
-    /// `%L` is the shell's placeholder for the selected file.
     pub(crate) fn new(umpv_path: &Path, loadfile_flags: LoadfileFlags) -> Self {
         Self(format!(
             "\"{}\" {LOADFILE_OPTION_PREFIX}{loadfile_flags} -- \"%L\"",
