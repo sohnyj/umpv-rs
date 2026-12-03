@@ -109,17 +109,19 @@ const INSTANCE_WAIT: Duration = Duration::from_millis(5);
 
 pub(crate) struct Pipe(String);
 
+impl fmt::Display for Pipe {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
 impl Pipe {
     pub(crate) fn for_current_session() -> Result<Self, Error> {
         Ok(Self(format!(r"\\.\pipe\umpv-{}", session_id()?)))
     }
 
-    pub(crate) fn path(&self) -> &str {
-        &self.0
-    }
-
     fn wait_for_instance(&self, timeout_milliseconds: u32) -> io::Result<()> {
-        let path_wide = crate::encode_wide(self.path());
+        let path_wide = crate::encode_wide(&self.0);
         // SAFETY: `path_wide` is NUL-terminated by `encode_wide` and outlives call.
         if unsafe { Pipes::WaitNamedPipeW(path_wide.as_ptr(), timeout_milliseconds) } != FALSE {
             return Ok(());
@@ -139,7 +141,7 @@ impl Pipe {
         OpenOptions::new()
             .write(true)
             .security_qos_flags(SECURITY_IDENTIFICATION)
-            .open(self.path())
+            .open(&self.0)
     }
 
     /// `Ok(None)` when no server is listening.

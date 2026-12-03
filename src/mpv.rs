@@ -46,7 +46,7 @@ pub(crate) struct Process(Child);
 impl Process {
     pub(crate) fn launch(mpv_path: &Path, pipe: &Pipe, file: &LocalFile) -> Result<Self, Error> {
         let child = Command::new(mpv_path)
-            .arg(format!("--input-ipc-server={}", pipe.path()))
+            .arg(format!("--input-ipc-server={pipe}"))
             .arg("--")
             .arg(file)
             .spawn()
