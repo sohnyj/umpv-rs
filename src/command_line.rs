@@ -1,3 +1,4 @@
+use std::error;
 use std::ffi::OsString;
 use std::fmt;
 use std::path::Path;
@@ -66,6 +67,7 @@ impl Serialize for LoadfileFlags {
     }
 }
 
+#[derive(Debug)]
 pub(crate) enum Error {
     NonUnicodeArgument(OsString),
     UnknownOption(String),
@@ -89,6 +91,8 @@ impl fmt::Display for Error {
         }
     }
 }
+
+impl error::Error for Error {}
 
 pub(crate) enum Command {
     Register {
