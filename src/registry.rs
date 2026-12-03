@@ -12,23 +12,39 @@ use crate::command_line::ShellOpenCommand;
 #[derive(Debug)]
 pub(crate) enum Error {
     NoAssociations,
-    AssociationsReadFailed,
-    ProgIdWriteFailed,
+    AssociationsReadFailed(windows_result::Error),
+    ProgIdWriteFailed(windows_result::Error),
     NoExtensionsRegistered,
-    ProgIdRemoveFailed,
+    ProgIdRemoveFailed(windows_result::Error),
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::NoAssociations => {
-                "No mpv file associations found.\nRun 'mpv.exe --register' first."
+        match self {
+            Self::NoAssociations => formatter
+                .write_str("No mpv file associations found.\nRun 'mpv.exe --register' first."),
+            Self::AssociationsReadFailed(error) => {
+                write!(
+                    formatter,
+                    "Failed to read the mpv file associations: {error}"
+                )
             }
-            Self::AssociationsReadFailed => "Failed to read the mpv file associations.",
-            Self::ProgIdWriteFailed => "Failed to write umpv ProgID to registry.",
-            Self::NoExtensionsRegistered => "Failed to register any file associations.",
-            Self::ProgIdRemoveFailed => "Failed to remove umpv ProgID from registry.",
-        })
+            Self::ProgIdWriteFailed(error) => {
+                write!(
+                    formatter,
+                    "Failed to write umpv ProgID to registry: {error}"
+                )
+            }
+            Self::NoExtensionsRegistered => {
+                formatter.write_str("Failed to register any file associations.")
+            }
+            Self::ProgIdRemoveFailed(error) => {
+                write!(
+                    formatter,
+                    "Failed to remove umpv ProgID from registry: {error}"
+                )
+            }
+        }
     }
 }
 
@@ -88,7 +104,7 @@ impl ProgId {
         match CURRENT_USER.remove_tree(self.subkey()) {
             Ok(()) => Ok(RemoveOutcome::Removed),
             Err(error) if is_not_found(&error) => Ok(RemoveOutcome::NotFound),
-            Err(_) => Err(Error::ProgIdRemoveFailed),
+            Err(error) => Err(Error::ProgIdRemoveFailed(error)),
         }
     }
 }
@@ -150,19 +166,19 @@ pub(crate) fn register(shell_open_command: &ShellOpenCommand) -> Result<usize, E
         if is_not_found(&error) {
             Error::NoAssociations
         } else {
-            Error::AssociationsReadFailed
+            Error::AssociationsReadFailed(error)
         }
     })?;
     let extensions = associations
         .extensions(|_| true)
-        .map_err(|_| Error::AssociationsReadFailed)?;
+        .map_err(Error::AssociationsReadFailed)?;
     if extensions.is_empty() {
         return Err(Error::NoAssociations);
     }
 
     ProgId::UMPV
         .write(shell_open_command)
-        .map_err(|_| Error::ProgIdWriteFailed)?;
+        .map_err(Error::ProgIdWriteFailed)?;
 
     let extension_count = associations.associate(&extensions, ProgId::UMPV);
     if extension_count == 0 {
@@ -184,11 +200,11 @@ pub(crate) fn unregister() -> Result<Unregistered, Error> {
         Ok(associations) => {
             let extensions = associations
                 .extensions(|prog_id| ProgId::UMPV.matches(prog_id))
-                .map_err(|_| Error::AssociationsReadFailed)?;
+                .map_err(Error::AssociationsReadFailed)?;
             associations.associate(&extensions, ProgId::MPV)
         }
         Err(error) if is_not_found(&error) => 0,
-        Err(_) => return Err(Error::AssociationsReadFailed),
+        Err(error) => return Err(Error::AssociationsReadFailed(error)),
     };
     let prog_id_removal = ProgId::UMPV.remove()?;
 

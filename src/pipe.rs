@@ -20,22 +20,25 @@ use crate::mpv::ProcessId;
 
 #[derive(Debug)]
 pub(crate) enum Error {
-    SessionIdUnavailable,
-    ConnectFailed,
+    SessionIdUnavailable(io::Error),
+    ConnectFailed(io::Error),
     ConnectTimedOut,
-    WriteFailed,
+    WriteFailed(io::Error),
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::SessionIdUnavailable => "Failed to determine the session id.",
-            Self::ConnectFailed => "Failed to connect to mpv.",
-            Self::ConnectTimedOut => {
-                "Timed out connecting to mpv.\nEvery pipe instance stayed busy."
+        match self {
+            Self::SessionIdUnavailable(error) => {
+                write!(formatter, "Failed to determine the session id: {error}")
             }
-            Self::WriteFailed => "Failed to send the file to mpv.",
-        })
+            Self::ConnectFailed(error) => write!(formatter, "Failed to connect to mpv: {error}"),
+            Self::ConnectTimedOut => formatter
+                .write_str("Timed out connecting to mpv.\nEvery pipe instance stayed busy."),
+            Self::WriteFailed(error) => {
+                write!(formatter, "Failed to send the file to mpv: {error}")
+            }
+        }
     }
 }
 
@@ -53,7 +56,7 @@ fn session_id() -> Result<u32, Error> {
     let mut session_id: u32 = 0;
     // SAFETY: `session_id` is writable `u32`.
     if unsafe { RemoteDesktop::ProcessIdToSessionId(process::id(), &raw mut session_id) } == FALSE {
-        return Err(Error::SessionIdUnavailable);
+        return Err(Error::SessionIdUnavailable(io::Error::last_os_error()));
     }
     Ok(session_id)
 }
@@ -149,7 +152,7 @@ impl Pipe {
                 Err(error) => match error_code(&error) {
                     Some(ERROR_FILE_NOT_FOUND) => return Ok(None),
                     Some(ERROR_PIPE_BUSY) => {}
-                    _ => return Err(Error::ConnectFailed),
+                    _ => return Err(Error::ConnectFailed(error)),
                 },
             }
             if Instant::now() >= timeout_at {
@@ -170,7 +173,7 @@ impl Pipe {
         let server_pid = query_server_pid(&stream);
         stream
             .write_all(&LoadfileCommand::new(file, loadfile_flags).to_line())
-            .map_err(|_| Error::WriteFailed)?;
+            .map_err(Error::WriteFailed)?;
         Ok(SendOutcome::Sent { server_pid })
     }
 }

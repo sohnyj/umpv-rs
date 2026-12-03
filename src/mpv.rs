@@ -18,7 +18,7 @@ use crate::pipe::Pipe;
 pub(crate) enum Error {
     SpawnFailed(io::Error),
     Exited,
-    WaitFailed,
+    WaitFailed(io::Error),
     StartupTimedOut,
 }
 
@@ -27,7 +27,7 @@ impl fmt::Display for Error {
         match self {
             Self::SpawnFailed(error) => write!(formatter, "Failed to launch mpv.exe: {error}"),
             Self::Exited => formatter.write_str("mpv.exe exited before it opened the file."),
-            Self::WaitFailed => formatter.write_str("Failed to wait for mpv.exe."),
+            Self::WaitFailed(error) => write!(formatter, "Failed to wait for mpv.exe: {error}"),
             Self::StartupTimedOut => formatter.write_str("Timed out waiting for mpv.exe to start."),
         }
     }
@@ -68,7 +68,7 @@ impl Process {
             match self.0.try_wait() {
                 Ok(None) => thread::sleep(POLL_INTERVAL),
                 Ok(Some(_)) => return Err(Error::Exited),
-                Err(_) => return Err(Error::WaitFailed),
+                Err(error) => return Err(Error::WaitFailed(error)),
             }
         }
     }

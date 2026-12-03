@@ -1,5 +1,6 @@
 use std::error;
 use std::fmt;
+use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::ptr;
 
@@ -9,20 +10,20 @@ use windows_sys::core::w;
 
 #[derive(Debug)]
 pub(crate) enum Error {
-    CreateFailed,
-    WaitFailed,
+    CreateFailed(io::Error),
+    WaitFailed(io::Error),
     TimedOut,
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::CreateFailed => "Failed to create umpv lock.",
-            Self::WaitFailed => "Failed to wait for umpv lock.",
-            Self::TimedOut => {
-                "Timed out waiting for umpv lock.\nAnother umpv instance is holding it."
-            }
-        })
+        match self {
+            Self::CreateFailed(error) => write!(formatter, "Failed to create umpv lock: {error}"),
+            Self::WaitFailed(error) => write!(formatter, "Failed to wait for umpv lock: {error}"),
+            Self::TimedOut => formatter.write_str(
+                "Timed out waiting for umpv lock.\nAnother umpv instance is holding it.",
+            ),
+        }
     }
 }
 
@@ -46,7 +47,7 @@ pub(crate) fn acquire() -> Result<Guard, Error> {
     // Name is NUL-terminated `w!` literal.
     let handle = unsafe { Threading::CreateMutexW(ptr::null(), FALSE, w!(r"Local\umpv_lock")) };
     if handle.is_null() {
-        return Err(Error::CreateFailed);
+        return Err(Error::CreateFailed(io::Error::last_os_error()));
     }
     // SAFETY: `handle` is non-null, fresh from `CreateMutexW`, not owned elsewhere.
     // Mutex handle closes with `CloseHandle`.
@@ -58,6 +59,6 @@ pub(crate) fn acquire() -> Result<Guard, Error> {
     } {
         WAIT_OBJECT_0 | WAIT_ABANDONED => Ok(Guard(mutex)),
         WAIT_TIMEOUT => Err(Error::TimedOut),
-        _ => Err(Error::WaitFailed),
+        _ => Err(Error::WaitFailed(io::Error::last_os_error())),
     }
 }
