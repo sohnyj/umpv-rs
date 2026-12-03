@@ -74,6 +74,30 @@ impl fmt::Display for Error {
     }
 }
 
+impl From<registry::Error> for Error {
+    fn from(error: registry::Error) -> Self {
+        Self::Registry(error)
+    }
+}
+
+impl From<lock::Error> for Error {
+    fn from(error: lock::Error) -> Self {
+        Self::Lock(error)
+    }
+}
+
+impl From<pipe::Error> for Error {
+    fn from(error: pipe::Error) -> Self {
+        Self::Pipe(error)
+    }
+}
+
+impl From<mpv::Error> for Error {
+    fn from(error: mpv::Error) -> Self {
+        Self::Mpv(error)
+    }
+}
+
 fn has_url_scheme(argument: &str) -> bool {
     let Some((scheme, _)) = argument.split_once("://") else {
         return false;
@@ -102,7 +126,7 @@ fn mpv_path() -> PathBuf {
 
 fn register(loadfile_flags: LoadfileFlags) -> Result<(), Error> {
     let shell_open_command = command_line::shell_open_command(&umpv_path(), loadfile_flags);
-    let extension_count = registry::register(&shell_open_command).map_err(Error::Registry)?;
+    let extension_count = registry::register(&shell_open_command)?;
     show_message(&format!(
         "Registered extensions: {extension_count}\nloadfile: {loadfile_flags}"
     ));
@@ -110,7 +134,7 @@ fn register(loadfile_flags: LoadfileFlags) -> Result<(), Error> {
 }
 
 fn unregister() -> Result<(), Error> {
-    match registry::unregister().map_err(Error::Registry)? {
+    match registry::unregister()? {
         Unregistered::Nothing => show_message("Nothing to unregister."),
         Unregistered::ProgIdOnly => {
             show_message("Removed the umpv ProgID.\nNo file extensions were pointing at umpv.");
@@ -131,15 +155,12 @@ fn open_in_mpv(
     loadfile_flags: LoadfileFlags,
 ) -> Result<Option<u32>, Error> {
     // Showing an error here would hold the lock until its message box is closed.
-    let _lock_guard = lock::acquire().map_err(Error::Lock)?;
+    let _lock_guard = lock::acquire()?;
 
-    match pipe
-        .send_loadfile(file, loadfile_flags)
-        .map_err(Error::Pipe)?
-    {
+    match pipe.send_loadfile(file, loadfile_flags)? {
         SendOutcome::Sent { server_pid } => Ok(server_pid),
         SendOutcome::NoServer => {
-            mpv::launch(mpv_path, pipe, file).map_err(Error::Mpv)?;
+            mpv::launch(mpv_path, pipe, file)?;
             Ok(None)
         }
     }
@@ -154,7 +175,7 @@ fn open(file: Option<&str>, loadfile_flags: LoadfileFlags) -> Result<(), Error> 
     }
     let file = make_absolute(file)?;
 
-    let pipe = Pipe::for_current_session().map_err(Error::Pipe)?;
+    let pipe = Pipe::for_current_session()?;
 
     if let Some(mpv_pid) = open_in_mpv(&pipe, &mpv_path(), &file, loadfile_flags)? {
         mpv::activate_window(mpv_pid);
