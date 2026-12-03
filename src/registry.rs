@@ -34,17 +34,11 @@ impl error::Error for Error {}
 
 const FILE_ASSOCIATIONS_SUBKEY: &str = r"Software\Clients\Media\mpv\Capabilities\FileAssociations";
 const CLASSES_SUBKEY: &str = r"Software\Classes";
-const UMPV_PROG_ID: &str = "io.mpv.umpv";
-const MPV_PROG_ID: &str = "io.mpv.file";
 /// A registry key's unnamed default value.
 const DEFAULT_VALUE_NAME: &str = "";
 
 fn is_not_found(error: &windows_result::Error) -> bool {
     WIN32_ERROR::from_error(error) == Some(WIN32_ERROR(ERROR_FILE_NOT_FOUND))
-}
-
-fn umpv_prog_id_subkey() -> String {
-    format!(r"{CLASSES_SUBKEY}\{UMPV_PROG_ID}")
 }
 
 fn notify_shell_change() {
@@ -59,65 +53,96 @@ fn notify_shell_change() {
     }
 }
 
-fn open_file_associations() -> windows_registry::Result<Key> {
-    CURRENT_USER
-        .options()
-        .read()
-        .write()
-        .open(FILE_ASSOCIATIONS_SUBKEY)
-}
+#[derive(Clone, Copy)]
+struct ProgId(&'static str);
 
-/// The ProgID comes by value, so a string is built only where one is compared.
-fn read_extensions(
-    key: &Key,
-    accept_prog_id: impl Fn(Value) -> bool,
-) -> windows_registry::Result<Vec<String>> {
-    Ok(key
-        .values()?
-        .filter(|(name, _)| name.starts_with('.') && name.len() > 1)
-        .filter_map(|(name, prog_id)| accept_prog_id(prog_id).then_some(name))
-        .collect())
-}
+impl ProgId {
+    const UMPV: Self = Self("io.mpv.umpv");
+    const MPV: Self = Self("io.mpv.file");
 
-fn is_umpv_prog_id(prog_id: Value) -> bool {
-    String::try_from(prog_id).is_ok_and(|prog_id| prog_id == UMPV_PROG_ID)
-}
+    fn subkey(self) -> String {
+        format!(r"{CLASSES_SUBKEY}\{}", self.0)
+    }
 
-fn write_prog_id(shell_open_command: &str) -> windows_registry::Result<()> {
-    let prog_id_key = CURRENT_USER.create(umpv_prog_id_subkey())?;
-    // Empty so the shell shows the extension instead of this ProgID's name.
-    prog_id_key.set_string(DEFAULT_VALUE_NAME, "")?;
-    prog_id_key
-        .create(r"shell\open\command")?
-        .set_string(DEFAULT_VALUE_NAME, shell_open_command)
-}
+    fn matches(self, value: Value) -> bool {
+        String::try_from(value).is_ok_and(|value| value == self.0)
+    }
 
-fn set_associations(key: &Key, extensions: &[String], prog_id: &str) -> usize {
-    let mut count = 0;
-    for extension in extensions {
-        if key.set_string(extension, prog_id).is_ok() {
-            count += 1;
+    fn write(self, shell_open_command: &str) -> windows_registry::Result<()> {
+        let prog_id_key = CURRENT_USER.create(self.subkey())?;
+        // Empty so the shell shows the extension instead of this ProgID's name.
+        prog_id_key.set_string(DEFAULT_VALUE_NAME, "")?;
+        prog_id_key
+            .create(r"shell\open\command")?
+            .set_string(DEFAULT_VALUE_NAME, shell_open_command)
+    }
+
+    /// `false` when there was no ProgID left to remove.
+    fn remove(self) -> Result<bool, Error> {
+        match CURRENT_USER.remove_tree(self.subkey()) {
+            Ok(()) => Ok(true),
+            Err(error) if is_not_found(&error) => Ok(false),
+            Err(_) => Err(Error::ProgIdRemoveFailed),
         }
     }
-    count
+}
+
+struct FileAssociations(Key);
+
+impl FileAssociations {
+    fn open() -> windows_registry::Result<Self> {
+        CURRENT_USER
+            .options()
+            .read()
+            .write()
+            .open(FILE_ASSOCIATIONS_SUBKEY)
+            .map(Self)
+    }
+
+    /// The ProgID comes by value, so a string is built only where one is compared.
+    fn extensions(
+        &self,
+        accept_prog_id: impl Fn(Value) -> bool,
+    ) -> windows_registry::Result<Vec<String>> {
+        Ok(self
+            .0
+            .values()?
+            .filter(|(name, _)| name.starts_with('.') && name.len() > 1)
+            .filter_map(|(name, prog_id)| accept_prog_id(prog_id).then_some(name))
+            .collect())
+    }
+
+    fn associate(&self, extensions: &[String], prog_id: ProgId) -> usize {
+        let mut count = 0;
+        for extension in extensions {
+            if self.0.set_string(extension, prog_id.0).is_ok() {
+                count += 1;
+            }
+        }
+        count
+    }
 }
 
 pub(crate) fn register(shell_open_command: &str) -> Result<usize, Error> {
-    let key = open_file_associations().map_err(|error| {
+    let associations = FileAssociations::open().map_err(|error| {
         if is_not_found(&error) {
             Error::NoAssociations
         } else {
             Error::AssociationsReadFailed
         }
     })?;
-    let extensions = read_extensions(&key, |_| true).map_err(|_| Error::AssociationsReadFailed)?;
+    let extensions = associations
+        .extensions(|_| true)
+        .map_err(|_| Error::AssociationsReadFailed)?;
     if extensions.is_empty() {
         return Err(Error::NoAssociations);
     }
 
-    write_prog_id(shell_open_command).map_err(|_| Error::ProgIdWriteFailed)?;
+    ProgId::UMPV
+        .write(shell_open_command)
+        .map_err(|_| Error::ProgIdWriteFailed)?;
 
-    let extension_count = set_associations(&key, &extensions, UMPV_PROG_ID);
+    let extension_count = associations.associate(&extensions, ProgId::UMPV);
     if extension_count == 0 {
         return Err(Error::NoExtensionsRegistered);
     }
@@ -132,26 +157,18 @@ pub(crate) enum Unregistered {
     Extensions(usize),
 }
 
-/// `false` when there was no ProgID left to remove.
-fn remove_prog_id() -> Result<bool, Error> {
-    match CURRENT_USER.remove_tree(umpv_prog_id_subkey()) {
-        Ok(()) => Ok(true),
-        Err(error) if is_not_found(&error) => Ok(false),
-        Err(_) => Err(Error::ProgIdRemoveFailed),
-    }
-}
-
 pub(crate) fn unregister() -> Result<Unregistered, Error> {
-    let extension_count = match open_file_associations() {
-        Ok(key) => {
-            let extensions = read_extensions(&key, is_umpv_prog_id)
+    let extension_count = match FileAssociations::open() {
+        Ok(associations) => {
+            let extensions = associations
+                .extensions(|prog_id| ProgId::UMPV.matches(prog_id))
                 .map_err(|_| Error::AssociationsReadFailed)?;
-            set_associations(&key, &extensions, MPV_PROG_ID)
+            associations.associate(&extensions, ProgId::MPV)
         }
         Err(error) if is_not_found(&error) => 0,
         Err(_) => return Err(Error::AssociationsReadFailed),
     };
-    let removed_prog_id = remove_prog_id()?;
+    let removed_prog_id = ProgId::UMPV.remove()?;
 
     let unregistered = match (extension_count, removed_prog_id) {
         (0, false) => Unregistered::Nothing,
