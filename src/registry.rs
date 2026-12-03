@@ -87,6 +87,20 @@ impl ProgId {
     }
 }
 
+struct Extension(String);
+
+impl TryFrom<String> for Extension {
+    type Error = String;
+
+    fn try_from(name: String) -> Result<Self, Self::Error> {
+        if name.starts_with('.') && name.len() > 1 {
+            Ok(Self(name))
+        } else {
+            Err(name)
+        }
+    }
+}
+
 struct FileAssociations(Key);
 
 impl FileAssociations {
@@ -103,19 +117,21 @@ impl FileAssociations {
     fn extensions(
         &self,
         accept_prog_id: impl Fn(Value) -> bool,
-    ) -> windows_registry::Result<Vec<String>> {
+    ) -> windows_registry::Result<Vec<Extension>> {
         Ok(self
             .0
             .values()?
-            .filter(|(name, _)| name.starts_with('.') && name.len() > 1)
-            .filter_map(|(name, prog_id)| accept_prog_id(prog_id).then_some(name))
+            .filter_map(|(name, prog_id)| {
+                let extension = Extension::try_from(name).ok()?;
+                accept_prog_id(prog_id).then_some(extension)
+            })
             .collect())
     }
 
-    fn associate(&self, extensions: &[String], prog_id: ProgId) -> usize {
+    fn associate(&self, extensions: &[Extension], prog_id: ProgId) -> usize {
         let mut count = 0;
         for extension in extensions {
-            if self.0.set_string(extension, prog_id.0).is_ok() {
+            if self.0.set_string(&extension.0, prog_id.0).is_ok() {
                 count += 1;
             }
         }
