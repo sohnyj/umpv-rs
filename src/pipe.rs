@@ -104,8 +104,8 @@ impl<'a> LoadfileCommand<'a> {
     }
 }
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-const INSTANCE_WAIT_MILLISECONDS: u32 = 5;
+pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const INSTANCE_WAIT: Duration = Duration::from_millis(5);
 
 pub(crate) struct Pipe(String);
 
@@ -158,7 +158,7 @@ impl Pipe {
             if Instant::now() >= timeout_at {
                 return Err(Error::ConnectTimedOut);
             }
-            let _ = self.wait_for_instance(INSTANCE_WAIT_MILLISECONDS);
+            let _ = self.wait_for_instance(crate::timeout_milliseconds(INSTANCE_WAIT));
         }
     }
 

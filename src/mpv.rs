@@ -35,7 +35,7 @@ impl fmt::Display for Error {
 
 impl error::Error for Error {}
 
-const STARTUP_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const STARTUP_TIMEOUT: Duration = Duration::from_secs(5);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 
 #[derive(Clone, Copy, PartialEq, Eq)]

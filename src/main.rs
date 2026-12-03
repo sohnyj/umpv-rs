@@ -7,7 +7,9 @@ use std::iter;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::ptr;
+use std::time::Duration;
 
+use windows_sys::Win32::System::Threading::INFINITE;
 use windows_sys::Win32::UI::WindowsAndMessaging::{self, MB_OK};
 use windows_sys::core::w;
 
@@ -23,6 +25,14 @@ mod registry;
 
 fn encode_wide(string: &str) -> Vec<u16> {
     string.encode_utf16().chain(iter::once(0)).collect()
+}
+
+/// `INFINITE` (`u32::MAX`) waits forever, so a duration that reaches it is rejected.
+fn timeout_milliseconds(duration: Duration) -> u32 {
+    u32::try_from(duration.as_millis())
+        .ok()
+        .filter(|&milliseconds| milliseconds != INFINITE)
+        .expect("timeout should be finite")
 }
 
 fn show_message(text: &str) {

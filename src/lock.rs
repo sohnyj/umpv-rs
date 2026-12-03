@@ -3,10 +3,13 @@ use std::fmt;
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::ptr;
+use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{FALSE, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use windows_sys::Win32::System::Threading;
 use windows_sys::core::w;
+
+use crate::{mpv, pipe};
 
 #[derive(Debug)]
 pub(crate) enum Error {
@@ -38,9 +41,8 @@ impl Drop for Guard {
     }
 }
 
-// Must stay at or above pipe::CONNECT_TIMEOUT + mpv::STARTUP_TIMEOUT, the
-// longest the holder can take, or another instance times out while waiting.
-const ACQUIRE_TIMEOUT_MILLISECONDS: u32 = 10_000;
+// Must cover every wait that open_in_mpv makes while holding the lock.
+const ACQUIRE_TIMEOUT: Duration = pipe::CONNECT_TIMEOUT.saturating_add(mpv::STARTUP_TIMEOUT);
 
 pub(crate) fn acquire() -> Result<Guard, Error> {
     // SAFETY: Null security attributes select defaults.
@@ -55,7 +57,10 @@ pub(crate) fn acquire() -> Result<Guard, Error> {
 
     // SAFETY: `mutex` owns an open handle for duration of call.
     match unsafe {
-        Threading::WaitForSingleObject(mutex.as_raw_handle(), ACQUIRE_TIMEOUT_MILLISECONDS)
+        Threading::WaitForSingleObject(
+            mutex.as_raw_handle(),
+            crate::timeout_milliseconds(ACQUIRE_TIMEOUT),
+        )
     } {
         WAIT_OBJECT_0 | WAIT_ABANDONED => Ok(Guard(mutex)),
         WAIT_TIMEOUT => Err(Error::TimedOut),
