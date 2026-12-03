@@ -175,7 +175,7 @@ fn open_in_mpv(
     match pipe.send_loadfile(file, loadfile_flags)? {
         SendOutcome::Sent { server_pid } => Ok(server_pid),
         SendOutcome::NoServer => {
-            mpv::launch(mpv_path, pipe, file)?;
+            mpv::Process::launch(mpv_path, pipe, file)?.wait_for_ipc_server(pipe)?;
             Ok(None)
         }
     }
@@ -192,8 +192,10 @@ fn open(file: Option<&str>, loadfile_flags: LoadfileFlags) -> Result<(), Error> 
 
     let pipe = Pipe::for_current_session()?;
 
-    if let Some(mpv_pid) = open_in_mpv(&pipe, &mpv_path(), &file, loadfile_flags)? {
-        mpv::activate_window(mpv_pid);
+    if let Some(window) =
+        open_in_mpv(&pipe, &mpv_path(), &file, loadfile_flags)?.and_then(mpv::Window::find)
+    {
+        window.activate();
     }
     Ok(())
 }
