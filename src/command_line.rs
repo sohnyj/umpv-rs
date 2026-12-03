@@ -202,10 +202,18 @@ impl Command {
     }
 }
 
-/// `%L` is the shell's placeholder for the selected file.
-pub(crate) fn shell_open_command(umpv_path: &Path, loadfile_flags: LoadfileFlags) -> String {
-    format!(
-        "\"{}\" {LOADFILE_OPTION_PREFIX}{loadfile_flags} -- \"%L\"",
-        umpv_path.display()
-    )
+pub(crate) struct ShellOpenCommand(String);
+
+impl ShellOpenCommand {
+    /// `%L` is the shell's placeholder for the selected file.
+    pub(crate) fn new(umpv_path: &Path, loadfile_flags: LoadfileFlags) -> Self {
+        Self(format!(
+            "\"{}\" {LOADFILE_OPTION_PREFIX}{loadfile_flags} -- \"%L\"",
+            umpv_path.display()
+        ))
+    }
+
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
 }

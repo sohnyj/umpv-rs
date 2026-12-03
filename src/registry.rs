@@ -7,6 +7,8 @@ use windows_result::WIN32_ERROR;
 use windows_sys::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows_sys::Win32::UI::Shell::{self, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
 
+use crate::command_line::ShellOpenCommand;
+
 #[derive(Debug)]
 pub(crate) enum Error {
     NoAssociations,
@@ -73,13 +75,13 @@ impl ProgId {
         String::try_from(value).is_ok_and(|value| value == self.0)
     }
 
-    fn write(self, shell_open_command: &str) -> windows_registry::Result<()> {
+    fn write(self, shell_open_command: &ShellOpenCommand) -> windows_registry::Result<()> {
         let prog_id_key = CURRENT_USER.create(self.subkey())?;
         // Empty so the shell shows the extension instead of this ProgID's name.
         prog_id_key.set_string(DEFAULT_VALUE_NAME, "")?;
         prog_id_key
             .create(r"shell\open\command")?
-            .set_string(DEFAULT_VALUE_NAME, shell_open_command)
+            .set_string(DEFAULT_VALUE_NAME, shell_open_command.as_str())
     }
 
     fn remove(self) -> Result<RemoveOutcome, Error> {
@@ -143,7 +145,7 @@ impl FileAssociations {
     }
 }
 
-pub(crate) fn register(shell_open_command: &str) -> Result<usize, Error> {
+pub(crate) fn register(shell_open_command: &ShellOpenCommand) -> Result<usize, Error> {
     let associations = FileAssociations::open().map_err(|error| {
         if is_not_found(&error) {
             Error::NoAssociations
