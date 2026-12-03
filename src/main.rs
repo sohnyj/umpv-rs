@@ -212,7 +212,7 @@ fn run(command: Command) -> Result<(), Error> {
 }
 
 fn main() {
-    let command = command_line::parse_arguments(env::args_os().skip(1))
+    let command = Command::from_arguments(env::args_os().skip(1))
         .unwrap_or_else(|error| exit_with_error(&error));
     if let Err(error) = run(command) {
         exit_with_error(&error);

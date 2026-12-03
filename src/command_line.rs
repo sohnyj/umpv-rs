@@ -106,41 +106,43 @@ pub(crate) enum Command {
     },
 }
 
-pub(crate) fn parse_arguments(
-    arguments: impl IntoIterator<Item = OsString>,
-) -> Result<Command, Error> {
-    let mut mode = None;
-    let mut loadfile_flags = None;
-    let mut file = None;
-    let mut past_end_of_options = false;
+impl Command {
+    pub(crate) fn from_arguments(
+        arguments: impl IntoIterator<Item = OsString>,
+    ) -> Result<Self, Error> {
+        let mut mode = None;
+        let mut loadfile_flags = None;
+        let mut file = None;
+        let mut past_end_of_options = false;
 
-    for argument in arguments {
-        let argument = argument.into_string().map_err(Error::NonUnicodeArgument)?;
-        if past_end_of_options || !argument.starts_with("--") {
-            file = file.or(Some(argument));
-            continue;
+        for argument in arguments {
+            let argument = argument.into_string().map_err(Error::NonUnicodeArgument)?;
+            if past_end_of_options || !argument.starts_with("--") {
+                file = file.or(Some(argument));
+                continue;
+            }
+            match argument.as_str() {
+                "--" => past_end_of_options = true,
+                "--register" => mode = mode.or(Some(Mode::Register)),
+                "--unregister" => mode = mode.or(Some(Mode::Unregister)),
+                option => match option.strip_prefix(LOADFILE_OPTION_PREFIX) {
+                    Some(text) => loadfile_flags = loadfile_flags.or(Some(text.parse()?)),
+                    None => return Err(Error::UnknownOption(argument)),
+                },
+            }
         }
-        match argument.as_str() {
-            "--" => past_end_of_options = true,
-            "--register" => mode = mode.or(Some(Mode::Register)),
-            "--unregister" => mode = mode.or(Some(Mode::Unregister)),
-            option => match option.strip_prefix(LOADFILE_OPTION_PREFIX) {
-                Some(text) => loadfile_flags = loadfile_flags.or(Some(text.parse()?)),
-                None => return Err(Error::UnknownOption(argument)),
+
+        let loadfile_flags = loadfile_flags.unwrap_or_default();
+
+        Ok(match mode {
+            Some(Mode::Register) => Self::Register { loadfile_flags },
+            Some(Mode::Unregister) => Self::Unregister,
+            None => Self::Open {
+                file,
+                loadfile_flags,
             },
-        }
+        })
     }
-
-    let loadfile_flags = loadfile_flags.unwrap_or_default();
-
-    Ok(match mode {
-        Some(Mode::Register) => Command::Register { loadfile_flags },
-        Some(Mode::Unregister) => Command::Unregister,
-        None => Command::Open {
-            file,
-            loadfile_flags,
-        },
-    })
 }
 
 /// `%L` is the shell's placeholder for the selected file.
