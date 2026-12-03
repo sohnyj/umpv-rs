@@ -48,7 +48,7 @@ impl Process {
         let child = Command::new(mpv_path)
             .arg(format!("--input-ipc-server={}", pipe.path()))
             .arg("--")
-            .arg(file.as_str())
+            .arg(file)
             .spawn()
             .map_err(Error::SpawnFailed)?;
         // SAFETY: No pointer arguments. Invalid process id only fails call.

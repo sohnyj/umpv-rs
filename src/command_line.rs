@@ -1,5 +1,5 @@
 use std::error;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::io;
 use std::path::{self, Path};
@@ -123,9 +123,9 @@ fn has_url_scheme(argument: &str) -> bool {
 
 pub(crate) struct LocalFile(String);
 
-impl LocalFile {
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
+impl AsRef<OsStr> for LocalFile {
+    fn as_ref(&self) -> &OsStr {
+        self.0.as_ref()
     }
 }
 
@@ -212,8 +212,10 @@ impl ShellOpenCommand {
             umpv_path.display()
         ))
     }
+}
 
-    pub(crate) fn as_str(&self) -> &str {
+impl AsRef<str> for ShellOpenCommand {
+    fn as_ref(&self) -> &str {
         &self.0
     }
 }

@@ -81,7 +81,7 @@ impl ProgId {
         prog_id_key.set_string(DEFAULT_VALUE_NAME, "")?;
         prog_id_key
             .create(r"shell\open\command")?
-            .set_string(DEFAULT_VALUE_NAME, shell_open_command.as_str())
+            .set_string(DEFAULT_VALUE_NAME, shell_open_command)
     }
 
     fn remove(self) -> Result<RemoveOutcome, Error> {
