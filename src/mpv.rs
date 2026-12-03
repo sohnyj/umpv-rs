@@ -37,64 +37,69 @@ impl error::Error for Error {}
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(5);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 
-pub(crate) fn launch(mpv_path: &Path, pipe: &Pipe, file: &str) -> Result<(), Error> {
-    let mut mpv_process = Command::new(mpv_path)
-        .arg(format!("--input-ipc-server={}", pipe.path()))
-        .arg("--")
-        .arg(file)
-        .spawn()
-        .map_err(Error::SpawnFailed)?;
-    // SAFETY: No pointer arguments. Invalid process id only fails call.
-    unsafe { WindowsAndMessaging::AllowSetForegroundWindow(mpv_process.id()) };
-    wait_for_ipc_server(pipe, &mut mpv_process)
-}
+pub(crate) struct Process(Child);
 
-fn wait_for_ipc_server(pipe: &Pipe, mpv_process: &mut Child) -> Result<(), Error> {
-    let timeout_at = Instant::now() + STARTUP_TIMEOUT;
-    loop {
-        if pipe.server_exists() {
-            return Ok(());
-        }
-        if Instant::now() >= timeout_at {
-            return Err(Error::StartupTimedOut);
-        }
-        match mpv_process.try_wait() {
-            Ok(None) => thread::sleep(POLL_INTERVAL),
-            Ok(Some(_)) => return Err(Error::Exited),
-            Err(_) => return Err(Error::WaitFailed),
+impl Process {
+    pub(crate) fn launch(mpv_path: &Path, pipe: &Pipe, file: &str) -> Result<Self, Error> {
+        let child = Command::new(mpv_path)
+            .arg(format!("--input-ipc-server={}", pipe.path()))
+            .arg("--")
+            .arg(file)
+            .spawn()
+            .map_err(Error::SpawnFailed)?;
+        // SAFETY: No pointer arguments. Invalid process id only fails call.
+        unsafe { WindowsAndMessaging::AllowSetForegroundWindow(child.id()) };
+        Ok(Self(child))
+    }
+
+    pub(crate) fn wait_for_ipc_server(&mut self, pipe: &Pipe) -> Result<(), Error> {
+        let timeout_at = Instant::now() + STARTUP_TIMEOUT;
+        loop {
+            if pipe.server_exists() {
+                return Ok(());
+            }
+            if Instant::now() >= timeout_at {
+                return Err(Error::StartupTimedOut);
+            }
+            match self.0.try_wait() {
+                Ok(None) => thread::sleep(POLL_INTERVAL),
+                Ok(Some(_)) => return Err(Error::Exited),
+                Err(_) => return Err(Error::WaitFailed),
+            }
         }
     }
 }
 
-fn find_window(pid: u32) -> Option<HWND> {
-    let mut hwnd: HWND = ptr::null_mut();
-    loop {
-        // SAFETY: Null parent searches top-level windows. `hwnd` is null or previous
-        // result. Class name is NUL-terminated `w!` literal. Null title matches any.
-        hwnd = unsafe {
-            WindowsAndMessaging::FindWindowExW(ptr::null_mut(), hwnd, w!("mpv"), ptr::null())
-        };
-        if hwnd.is_null() {
-            return None;
-        }
-        let mut window_pid: u32 = 0;
-        // SAFETY: `window_pid` is writable `u32`. Stale `hwnd` only fails call.
-        unsafe { WindowsAndMessaging::GetWindowThreadProcessId(hwnd, &raw mut window_pid) };
-        if window_pid == pid {
-            return Some(hwnd);
-        }
-    }
-}
+pub(crate) struct Window(HWND);
 
-pub(crate) fn activate_window(pid: u32) {
-    let Some(hwnd) = find_window(pid) else {
-        return;
-    };
-    // SAFETY: `hwnd` is not dereferenced. Stale handle only fails call.
-    if unsafe { WindowsAndMessaging::IsIconic(hwnd) } != FALSE {
-        // SAFETY: `hwnd` is not dereferenced. Stale handle only fails call.
-        unsafe { WindowsAndMessaging::ShowWindow(hwnd, SW_RESTORE) };
+impl Window {
+    pub(crate) fn find(pid: u32) -> Option<Self> {
+        let mut hwnd: HWND = ptr::null_mut();
+        loop {
+            // SAFETY: Null parent searches top-level windows. `hwnd` is null or previous
+            // result. Class name is NUL-terminated `w!` literal. Null title matches any.
+            hwnd = unsafe {
+                WindowsAndMessaging::FindWindowExW(ptr::null_mut(), hwnd, w!("mpv"), ptr::null())
+            };
+            if hwnd.is_null() {
+                return None;
+            }
+            let mut window_pid: u32 = 0;
+            // SAFETY: `window_pid` is writable `u32`. Stale `hwnd` only fails call.
+            unsafe { WindowsAndMessaging::GetWindowThreadProcessId(hwnd, &raw mut window_pid) };
+            if window_pid == pid {
+                return Some(Self(hwnd));
+            }
+        }
     }
-    // SAFETY: `hwnd` is not dereferenced. Stale handle only fails call.
-    unsafe { WindowsAndMessaging::SetForegroundWindow(hwnd) };
+
+    pub(crate) fn activate(&self) {
+        // SAFETY: `self.0` is not dereferenced. Stale handle only fails call.
+        if unsafe { WindowsAndMessaging::IsIconic(self.0) } != FALSE {
+            // SAFETY: `self.0` is not dereferenced. Stale handle only fails call.
+            unsafe { WindowsAndMessaging::ShowWindow(self.0, SW_RESTORE) };
+        }
+        // SAFETY: `self.0` is not dereferenced. Stale handle only fails call.
+        unsafe { WindowsAndMessaging::SetForegroundWindow(self.0) };
+    }
 }
