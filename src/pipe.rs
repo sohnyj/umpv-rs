@@ -16,6 +16,7 @@ use windows_sys::Win32::System::Pipes::{self, NMPWAIT_NOWAIT};
 use windows_sys::Win32::System::RemoteDesktop;
 
 use crate::command_line::{LoadfileFlags, LocalFile};
+use crate::mpv::ProcessId;
 
 #[derive(Debug)]
 pub(crate) enum Error {
@@ -43,7 +44,7 @@ impl error::Error for Error {}
 pub(crate) enum SendOutcome {
     Sent {
         /// Absent when querying it failed.
-        server_pid: Option<u32>,
+        server_pid: Option<ProcessId>,
     },
     NoServer,
 }
@@ -61,7 +62,7 @@ fn error_code(error: &io::Error) -> Option<u32> {
     error.raw_os_error().map(i32::cast_unsigned)
 }
 
-fn query_server_pid(stream: &File) -> Option<u32> {
+fn query_server_pid(stream: &File) -> Option<ProcessId> {
     let mut pid: u32 = 0;
     // SAFETY: `stream` owns an open pipe handle for duration of call.
     // `pid` is writable `u32`.
@@ -69,7 +70,7 @@ fn query_server_pid(stream: &File) -> Option<u32> {
     {
         return None;
     }
-    Some(pid)
+    Some(ProcessId(pid))
 }
 
 /// Array commands do not expand properties, so the file name reaches mpv as is.

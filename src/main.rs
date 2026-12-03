@@ -131,7 +131,7 @@ fn open_in_mpv(
     mpv_path: &Path,
     file: &LocalFile,
     loadfile_flags: LoadfileFlags,
-) -> Result<Option<u32>, Error> {
+) -> Result<Option<mpv::ProcessId>, Error> {
     // Showing an error here would hold the lock until its message box is closed.
     let _lock_guard = lock::acquire()?;
 

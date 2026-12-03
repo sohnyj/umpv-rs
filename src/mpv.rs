@@ -38,6 +38,9 @@ impl error::Error for Error {}
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(5);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ProcessId(pub(crate) u32);
+
 pub(crate) struct Process(Child);
 
 impl Process {
@@ -74,7 +77,7 @@ impl Process {
 pub(crate) struct Window(HWND);
 
 impl Window {
-    pub(crate) fn find(pid: u32) -> Option<Self> {
+    pub(crate) fn find(pid: ProcessId) -> Option<Self> {
         let mut hwnd: HWND = ptr::null_mut();
         loop {
             // SAFETY: Null parent searches top-level windows. `hwnd` is null or previous
@@ -88,7 +91,7 @@ impl Window {
             let mut window_pid: u32 = 0;
             // SAFETY: `window_pid` is writable `u32`. Stale `hwnd` only fails call.
             unsafe { WindowsAndMessaging::GetWindowThreadProcessId(hwnd, &raw mut window_pid) };
-            if window_pid == pid {
+            if ProcessId(window_pid) == pid {
                 return Some(Self(hwnd));
             }
         }
