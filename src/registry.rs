@@ -1,3 +1,4 @@
+use std::error;
 use std::fmt;
 use std::ptr;
 
@@ -6,6 +7,7 @@ use windows_result::WIN32_ERROR;
 use windows_sys::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows_sys::Win32::UI::Shell::{self, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
 
+#[derive(Debug)]
 pub(crate) enum Error {
     NoAssociations,
     AssociationsReadFailed,
@@ -27,6 +29,8 @@ impl fmt::Display for Error {
         })
     }
 }
+
+impl error::Error for Error {}
 
 const FILE_ASSOCIATIONS_SUBKEY: &str = r"Software\Clients\Media\mpv\Capabilities\FileAssociations";
 const CLASSES_SUBKEY: &str = r"Software\Classes";

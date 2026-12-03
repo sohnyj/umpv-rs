@@ -1,3 +1,4 @@
+use std::error;
 use std::fmt;
 use std::io;
 use std::path::Path;
@@ -12,6 +13,7 @@ use windows_sys::core::w;
 
 use crate::pipe::Pipe;
 
+#[derive(Debug)]
 pub(crate) enum Error {
     SpawnFailed(io::Error),
     Exited,
@@ -29,6 +31,8 @@ impl fmt::Display for Error {
         }
     }
 }
+
+impl error::Error for Error {}
 
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(5);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);

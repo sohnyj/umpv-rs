@@ -1,3 +1,4 @@
+use std::error;
 use std::fmt;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
@@ -16,6 +17,7 @@ use windows_sys::Win32::System::RemoteDesktop;
 
 use crate::command_line::LoadfileFlags;
 
+#[derive(Debug)]
 pub(crate) enum Error {
     SessionIdUnavailable,
     ConnectFailed,
@@ -35,6 +37,8 @@ impl fmt::Display for Error {
         })
     }
 }
+
+impl error::Error for Error {}
 
 pub(crate) enum SendOutcome {
     Sent {

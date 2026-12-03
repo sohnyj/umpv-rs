@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 use std::env;
+use std::error;
 use std::ffi::OsString;
 use std::fmt;
 use std::io;
@@ -40,6 +41,7 @@ fn exit_with_error(error: &dyn fmt::Display) -> ! {
     process::exit(1);
 }
 
+#[derive(Debug)]
 enum Error {
     UnsupportedUrl,
     AbsolutePathFailed(io::Error),
@@ -70,6 +72,19 @@ impl fmt::Display for Error {
             Self::Lock(error) => fmt::Display::fmt(error, formatter),
             Self::Pipe(error) => fmt::Display::fmt(error, formatter),
             Self::Mpv(error) => fmt::Display::fmt(error, formatter),
+        }
+    }
+}
+
+/// Wrapped errors are already displayed, so only their source is forwarded.
+impl error::Error for Error {
+    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
+        match self {
+            Self::UnsupportedUrl | Self::AbsolutePathFailed(_) | Self::NonUnicodePath(_) => None,
+            Self::Registry(error) => error.source(),
+            Self::Lock(error) => error.source(),
+            Self::Pipe(error) => error.source(),
+            Self::Mpv(error) => error.source(),
         }
     }
 }

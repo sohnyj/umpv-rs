@@ -1,3 +1,4 @@
+use std::error;
 use std::fmt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::ptr;
@@ -6,6 +7,7 @@ use windows_sys::Win32::Foundation::{FALSE, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_
 use windows_sys::Win32::System::Threading;
 use windows_sys::core::w;
 
+#[derive(Debug)]
 pub(crate) enum Error {
     CreateFailed,
     WaitFailed,
@@ -23,6 +25,8 @@ impl fmt::Display for Error {
         })
     }
 }
+
+impl error::Error for Error {}
 
 pub(crate) struct Guard(OwnedHandle);
 
