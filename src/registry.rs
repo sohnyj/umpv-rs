@@ -53,6 +53,11 @@ fn notify_shell_change() {
     }
 }
 
+enum RemoveOutcome {
+    Removed,
+    NotFound,
+}
+
 #[derive(Clone, Copy)]
 struct ProgId(&'static str);
 
@@ -77,11 +82,10 @@ impl ProgId {
             .set_string(DEFAULT_VALUE_NAME, shell_open_command)
     }
 
-    /// `false` when there was no ProgID left to remove.
-    fn remove(self) -> Result<bool, Error> {
+    fn remove(self) -> Result<RemoveOutcome, Error> {
         match CURRENT_USER.remove_tree(self.subkey()) {
-            Ok(()) => Ok(true),
-            Err(error) if is_not_found(&error) => Ok(false),
+            Ok(()) => Ok(RemoveOutcome::Removed),
+            Err(error) if is_not_found(&error) => Ok(RemoveOutcome::NotFound),
             Err(_) => Err(Error::ProgIdRemoveFailed),
         }
     }
@@ -184,11 +188,11 @@ pub(crate) fn unregister() -> Result<Unregistered, Error> {
         Err(error) if is_not_found(&error) => 0,
         Err(_) => return Err(Error::AssociationsReadFailed),
     };
-    let removed_prog_id = ProgId::UMPV.remove()?;
+    let prog_id_removal = ProgId::UMPV.remove()?;
 
-    let unregistered = match (extension_count, removed_prog_id) {
-        (0, false) => Unregistered::Nothing,
-        (0, true) => Unregistered::ProgIdOnly,
+    let unregistered = match (extension_count, prog_id_removal) {
+        (0, RemoveOutcome::NotFound) => Unregistered::Nothing,
+        (0, RemoveOutcome::Removed) => Unregistered::ProgIdOnly,
         _ => Unregistered::Extensions(extension_count),
     };
     if !matches!(unregistered, Unregistered::Nothing) {
