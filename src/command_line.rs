@@ -1,7 +1,8 @@
 use std::error;
 use std::ffi::OsString;
 use std::fmt;
-use std::path::Path;
+use std::io;
+use std::path::{self, Path};
 use std::str::FromStr;
 
 use serde::{Serialize, Serializer};
@@ -72,6 +73,9 @@ pub(crate) enum Error {
     NonUnicodeArgument(OsString),
     UnknownOption(String),
     UnsupportedLoadfileFlags(String),
+    UnsupportedUrl,
+    AbsolutePathFailed(io::Error),
+    NonUnicodePath(OsString),
 }
 
 impl fmt::Display for Error {
@@ -88,11 +92,58 @@ impl fmt::Display for Error {
             Self::UnsupportedLoadfileFlags(loadfile_flags) => {
                 write!(formatter, "Unsupported loadfile flags: {loadfile_flags}")
             }
+            Self::UnsupportedUrl => {
+                formatter.write_str("URLs are not supported.\nOnly local files can be opened.")
+            }
+            Self::AbsolutePathFailed(error) => {
+                write!(formatter, "Failed to make the file path absolute: {error}")
+            }
+            Self::NonUnicodePath(path) => {
+                write!(
+                    formatter,
+                    "File path is not valid Unicode: {}",
+                    path.display()
+                )
+            }
         }
     }
 }
 
 impl error::Error for Error {}
+
+fn has_url_scheme(argument: &str) -> bool {
+    let Some((scheme, _)) = argument.split_once("://") else {
+        return false;
+    };
+    scheme.starts_with(|character: char| character.is_ascii_alphabetic())
+        && scheme.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '+' | '-' | '.')
+        })
+}
+
+pub(crate) struct LocalFile(String);
+
+impl LocalFile {
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<&str> for LocalFile {
+    type Error = Error;
+
+    fn try_from(argument: &str) -> Result<Self, Self::Error> {
+        if has_url_scheme(argument) {
+            return Err(Error::UnsupportedUrl);
+        }
+        path::absolute(argument)
+            .map_err(Error::AbsolutePathFailed)?
+            .into_os_string()
+            .into_string()
+            .map(Self)
+            .map_err(Error::NonUnicodePath)
+    }
+}
 
 pub(crate) enum Command {
     Register {
@@ -101,7 +152,7 @@ pub(crate) enum Command {
     Unregister,
     Open {
         /// The shell passes one file per invocation; extra files are ignored.
-        file: Option<String>,
+        file: Option<LocalFile>,
         loadfile_flags: LoadfileFlags,
     },
 }
@@ -138,7 +189,7 @@ impl Command {
             Some(Mode::Register) => Self::Register { loadfile_flags },
             Some(Mode::Unregister) => Self::Unregister,
             None => Self::Open {
-                file,
+                file: file.as_deref().map(LocalFile::try_from).transpose()?,
                 loadfile_flags,
             },
         })
