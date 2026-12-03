@@ -123,12 +123,28 @@ fn has_url_scheme(argument: &str) -> bool {
         })
 }
 
-fn make_absolute(path: &str) -> Result<String, Error> {
-    path::absolute(path)
-        .map_err(Error::AbsolutePathFailed)?
-        .into_os_string()
-        .into_string()
-        .map_err(Error::NonUnicodePath)
+struct LocalFile(String);
+
+impl LocalFile {
+    fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<&str> for LocalFile {
+    type Error = Error;
+
+    fn try_from(argument: &str) -> Result<Self, Self::Error> {
+        if has_url_scheme(argument) {
+            return Err(Error::UnsupportedUrl);
+        }
+        path::absolute(argument)
+            .map_err(Error::AbsolutePathFailed)?
+            .into_os_string()
+            .into_string()
+            .map(Self)
+            .map_err(Error::NonUnicodePath)
+    }
 }
 
 fn umpv_path() -> PathBuf {
@@ -166,16 +182,16 @@ fn unregister() -> Result<(), Error> {
 fn open_in_mpv(
     pipe: &Pipe,
     mpv_path: &Path,
-    file: &str,
+    file: &LocalFile,
     loadfile_flags: LoadfileFlags,
 ) -> Result<Option<u32>, Error> {
     // Showing an error here would hold the lock until its message box is closed.
     let _lock_guard = lock::acquire()?;
 
-    match pipe.send_loadfile(file, loadfile_flags)? {
+    match pipe.send_loadfile(file.as_str(), loadfile_flags)? {
         SendOutcome::Sent { server_pid } => Ok(server_pid),
         SendOutcome::NoServer => {
-            mpv::Process::launch(mpv_path, pipe, file)?.wait_for_ipc_server(pipe)?;
+            mpv::Process::launch(mpv_path, pipe, file.as_str())?.wait_for_ipc_server(pipe)?;
             Ok(None)
         }
     }
@@ -185,10 +201,7 @@ fn open(file: Option<&str>, loadfile_flags: LoadfileFlags) -> Result<(), Error> 
     let Some(file) = file else {
         return Ok(());
     };
-    if has_url_scheme(file) {
-        return Err(Error::UnsupportedUrl);
-    }
-    let file = make_absolute(file)?;
+    let file = LocalFile::try_from(file)?;
 
     let pipe = Pipe::for_current_session()?;
 
