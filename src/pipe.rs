@@ -6,7 +6,7 @@ use std::os::windows::io::AsRawHandle;
 use std::process;
 use std::time::{Duration, Instant};
 
-use serde_json::json;
+use serde::Serialize;
 use windows_sys::Win32::Foundation::{
     ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, ERROR_SEM_TIMEOUT, FALSE,
 };
@@ -69,11 +69,25 @@ fn query_server_pid(stream: &File) -> Option<u32> {
 }
 
 /// Array commands do not expand properties, so the file name reaches mpv as is.
-fn loadfile_command(file: &str, loadfile_flags: LoadfileFlags) -> String {
-    let message = json!({
-        "command": ["loadfile", file, loadfile_flags.to_string()],
-    });
-    format!("{message}\n")
+#[derive(Serialize)]
+struct LoadfileCommand<'a> {
+    command: (&'static str, &'a str, LoadfileFlags),
+}
+
+impl<'a> LoadfileCommand<'a> {
+    fn new(file: &'a str, loadfile_flags: LoadfileFlags) -> Self {
+        Self {
+            command: ("loadfile", file, loadfile_flags),
+        }
+    }
+
+    /// mpv waits for the newline before running a command.
+    fn to_line(&self) -> Vec<u8> {
+        let mut line =
+            serde_json::to_vec(self).expect("a loadfile command should serialize to JSON");
+        line.push(b'\n');
+        line
+    }
 }
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -144,7 +158,7 @@ impl Pipe {
         };
         let server_pid = query_server_pid(&stream);
         stream
-            .write_all(loadfile_command(file, loadfile_flags).as_bytes())
+            .write_all(&LoadfileCommand::new(file, loadfile_flags).to_line())
             .map_err(|_| Error::WriteFailed)?;
         Ok(SendOutcome::Sent { server_pid })
     }

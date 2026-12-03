@@ -3,6 +3,8 @@ use std::fmt;
 use std::path::Path;
 use std::str::FromStr;
 
+use serde::{Serialize, Serializer};
+
 enum Mode {
     Register,
     Unregister,
@@ -55,6 +57,12 @@ impl FromStr for LoadfileFlags {
             .copied()
             .find(|flags| flags.as_str() == text)
             .ok_or_else(|| Error::UnsupportedLoadfileFlags(text.to_owned()))
+    }
+}
+
+impl Serialize for LoadfileFlags {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
     }
 }
 
