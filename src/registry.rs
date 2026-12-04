@@ -187,13 +187,13 @@ pub(crate) fn register(shell_open_command: &ShellOpenCommand) -> Result<usize, E
     Ok(extension_count)
 }
 
-pub(crate) enum Unregistered {
+pub(crate) enum UnregisterOutcome {
     Nothing,
     ProgIdOnly,
     Extensions(usize),
 }
 
-pub(crate) fn unregister() -> Result<Unregistered, Error> {
+pub(crate) fn unregister() -> Result<UnregisterOutcome, Error> {
     let extension_count = match FileAssociations::open() {
         Ok(associations) => {
             let extensions = associations
@@ -207,11 +207,11 @@ pub(crate) fn unregister() -> Result<Unregistered, Error> {
     let prog_id_removal = ProgId::UMPV.remove()?;
 
     let unregistered = match (extension_count, prog_id_removal) {
-        (0, RemoveOutcome::NotFound) => Unregistered::Nothing,
-        (0, RemoveOutcome::Removed) => Unregistered::ProgIdOnly,
-        _ => Unregistered::Extensions(extension_count),
+        (0, RemoveOutcome::NotFound) => UnregisterOutcome::Nothing,
+        (0, RemoveOutcome::Removed) => UnregisterOutcome::ProgIdOnly,
+        _ => UnregisterOutcome::Extensions(extension_count),
     };
-    if !matches!(unregistered, Unregistered::Nothing) {
+    if !matches!(unregistered, UnregisterOutcome::Nothing) {
         notify_shell_change();
     }
     Ok(unregistered)

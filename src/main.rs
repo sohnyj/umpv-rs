@@ -15,7 +15,7 @@ use windows_sys::core::w;
 
 use crate::command_line::{Command, LoadfileFlags, LocalFile, ShellOpenCommand};
 use crate::pipe::{Pipe, SendOutcome};
-use crate::registry::Unregistered;
+use crate::registry::UnregisterOutcome;
 
 mod command_line;
 mod lock;
@@ -123,11 +123,11 @@ fn register(loadfile_flags: LoadfileFlags) -> Result<(), Error> {
 
 fn unregister() -> Result<(), Error> {
     match registry::unregister()? {
-        Unregistered::Nothing => show_message("Nothing to unregister."),
-        Unregistered::ProgIdOnly => {
+        UnregisterOutcome::Nothing => show_message("Nothing to unregister."),
+        UnregisterOutcome::ProgIdOnly => {
             show_message("Removed the umpv ProgID.\nNo file extensions were pointing at umpv.");
         }
-        Unregistered::Extensions(extension_count) => {
+        UnregisterOutcome::Extensions(extension_count) => {
             show_message(&format!("Unregistered extensions: {extension_count}"));
         }
     }
