@@ -74,7 +74,7 @@ pub(crate) enum Error {
     UnknownOption(String),
     UnsupportedLoadfileFlags(String),
     UnsupportedUrl,
-    AbsolutePathFailed(io::Error),
+    AbsolutePathUnavailable(io::Error),
     NonUnicodePath(OsString),
 }
 
@@ -95,7 +95,7 @@ impl fmt::Display for Error {
             Self::UnsupportedUrl => {
                 formatter.write_str("URLs are not supported.\nOnly local files can be opened.")
             }
-            Self::AbsolutePathFailed(error) => {
+            Self::AbsolutePathUnavailable(error) => {
                 write!(formatter, "Failed to make the file path absolute: {error}")
             }
             Self::NonUnicodePath(path) => {
@@ -143,7 +143,7 @@ impl TryFrom<&str> for LocalFile {
             return Err(Error::UnsupportedUrl);
         }
         path::absolute(argument)
-            .map_err(Error::AbsolutePathFailed)?
+            .map_err(Error::AbsolutePathUnavailable)?
             .into_os_string()
             .into_string()
             .map(Self)
