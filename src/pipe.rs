@@ -118,8 +118,8 @@ impl Pipe {
     }
 
     fn wait_for_instance(&self, timeout_milliseconds: u32) -> io::Result<()> {
-        let path_wide = crate::encode_wide(&self.0);
-        // SAFETY: `path_wide` is NUL-terminated by `encode_wide` and outlives call.
+        let path_wide = crate::encode_wide_with_nul(&self.0);
+        // SAFETY: `path_wide` is NUL-terminated by `encode_wide_with_nul` and outlives call.
         if unsafe { Pipes::WaitNamedPipeW(path_wide.as_ptr(), timeout_milliseconds) } != FALSE {
             return Ok(());
         }

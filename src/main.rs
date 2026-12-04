@@ -23,7 +23,7 @@ mod mpv;
 mod pipe;
 mod registry;
 
-fn encode_wide(string: &str) -> Vec<u16> {
+fn encode_wide_with_nul(string: &str) -> Vec<u16> {
     string.encode_utf16().chain(iter::once(0)).collect()
 }
 
@@ -36,8 +36,8 @@ fn timeout_milliseconds(duration: Duration) -> u32 {
 }
 
 fn show_message(text: &str) {
-    let text_wide = encode_wide(text);
-    // SAFETY: Null owner is allowed. `text_wide` is NUL-terminated by `encode_wide`
+    let text_wide = encode_wide_with_nul(text);
+    // SAFETY: Null owner is allowed. `text_wide` is NUL-terminated by `encode_wide_with_nul`
     // and outlives call. Caption is `w!` literal.
     unsafe {
         WindowsAndMessaging::MessageBoxW(ptr::null_mut(), text_wide.as_ptr(), w!("umpv"), MB_OK);
