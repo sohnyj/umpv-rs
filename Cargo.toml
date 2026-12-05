@@ -8,8 +8,8 @@ rust-version = "1.100"
 [dependencies]
 serde = { version = "1.0.229", default-features = false, features = ["derive"] }
 serde_json = { version = "1.0.154", default-features = false, features = ["alloc"] }
-windows-registry = { version = "0.100.0", default-features = false }
-windows-result = { version = "0.100.0", default-features = false }
+windows-registry = { version = "0.101.0", default-features = false }
+windows-result = { version = "0.101.0", default-features = false }
 
 [dependencies.windows-sys]
 features = [
@@ -22,7 +22,7 @@ features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ]
-version = "0.61.2"
+version = "0.101.0"
 
 [profile.release]
 codegen-units = 1
