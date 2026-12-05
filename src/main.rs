@@ -2,6 +2,7 @@
 
 use std::env;
 use std::error;
+use std::ffi::OsString;
 use std::fmt;
 use std::iter;
 use std::path::{Path, PathBuf};
@@ -44,13 +45,14 @@ fn show_message(text: &str) {
     }
 }
 
-fn exit_with_error(error: &dyn fmt::Display) -> ! {
+fn exit_with_error(error: &Error) -> ! {
     show_message(&error.to_string());
     process::exit(1);
 }
 
 #[derive(Debug)]
 enum Error {
+    CommandLine(command_line::Error),
     Registry(registry::Error),
     Lock(lock::Error),
     Pipe(pipe::Error),
@@ -60,6 +62,7 @@ enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::CommandLine(error) => fmt::Display::fmt(error, formatter),
             Self::Registry(error) => fmt::Display::fmt(error, formatter),
             Self::Lock(error) => fmt::Display::fmt(error, formatter),
             Self::Pipe(error) => fmt::Display::fmt(error, formatter),
@@ -72,11 +75,18 @@ impl fmt::Display for Error {
 impl error::Error for Error {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
+            Self::CommandLine(error) => error.source(),
             Self::Registry(error) => error.source(),
             Self::Lock(error) => error.source(),
             Self::Pipe(error) => error.source(),
             Self::Mpv(error) => error.source(),
         }
+    }
+}
+
+impl From<command_line::Error> for Error {
+    fn from(error: command_line::Error) -> Self {
+        Self::CommandLine(error)
     }
 }
 
@@ -167,8 +177,8 @@ fn open(file: Option<&LocalFile>, loadfile_flags: LoadfileFlags) -> Result<(), E
     Ok(())
 }
 
-fn run(command: Command) -> Result<(), Error> {
-    match command {
+fn run(arguments: impl IntoIterator<Item = OsString>) -> Result<(), Error> {
+    match Command::from_arguments(arguments)? {
         Command::Register { loadfile_flags } => register(loadfile_flags),
         Command::Unregister => unregister(),
         Command::Open {
@@ -179,9 +189,7 @@ fn run(command: Command) -> Result<(), Error> {
 }
 
 fn main() {
-    let command = Command::from_arguments(env::args_os().skip(1))
-        .unwrap_or_else(|error| exit_with_error(&error));
-    if let Err(error) = run(command) {
+    if let Err(error) = run(env::args_os().skip(1)) {
         exit_with_error(&error);
     }
 }
