@@ -135,10 +135,10 @@ impl Serialize for LocalFile {
     }
 }
 
-impl TryFrom<&str> for LocalFile {
-    type Error = Error;
+impl FromStr for LocalFile {
+    type Err = Error;
 
-    fn try_from(argument: &str) -> Result<Self, Self::Error> {
+    fn from_str(argument: &str) -> Result<Self, Self::Err> {
         if has_url_scheme(argument) {
             return Err(Error::UnsupportedUrl);
         }
@@ -194,7 +194,7 @@ impl Command {
             Some(Mode::Register) => Self::Register { loadfile_flags },
             Some(Mode::Unregister) => Self::Unregister,
             None => Self::Open {
-                file: file.as_deref().map(LocalFile::try_from).transpose()?,
+                file: file.as_deref().map(str::parse).transpose()?,
                 loadfile_flags,
             },
         })
