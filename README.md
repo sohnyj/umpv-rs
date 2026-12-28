@@ -6,6 +6,7 @@ A single-instance mpv launcher for Windows. Opens files in a running mpv window 
 
 - **OS**: Windows 10 (x64)
 - **CPU**: x86-64
+- **mpv**: 0.42
 
 ## Usage
 
@@ -48,9 +49,9 @@ Points the extensions back at mpv and removes all registry entries umpv created 
 |-------|-------------|
 | `replace` | Stop current playback and play the new file (default) |
 | `append` | Append to the end of the playlist |
-| `append+play` | Append, and force playback to start |
+| `append+play` | Append, and start playback if nothing is playing |
 | `insert-next` | Insert after the current item |
-| `insert-next+play` | Insert after the current item, and force playback to start |
+| `insert-next+play` | Insert after the current item, and start playback if nothing is playing |
 
 `insert-at` and `insert-at+play` are not supported, as umpv alone cannot determine the playlist index. See the [mpv documentation](https://mpv.io/manual/master/#command-interface-[%3Coptions%3E]]]) for the full list.
 
