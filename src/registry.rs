@@ -5,7 +5,7 @@ use std::ptr;
 use windows_registry::{CURRENT_USER, Key, Value};
 use windows_result::WIN32_ERROR;
 use windows_sys::Win32::Foundation::ERROR_FILE_NOT_FOUND;
-use windows_sys::Win32::UI::Shell::{self, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
+use windows_sys::Win32::UI::Shell::{self, FTA_OpenIsSafe, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
 
 use crate::command_line::ShellOpenCommand;
 
@@ -94,6 +94,7 @@ impl ProgId {
         let prog_id_key = CURRENT_USER.create(self.subkey())?;
         // Empty so the shell shows the extension instead of this ProgID's name.
         prog_id_key.set_string(DEFAULT_VALUE_NAME, "")?;
+        prog_id_key.set_u32("EditFlags", FTA_OpenIsSafe.cast_unsigned())?;
         prog_id_key
             .create(r"shell\open\command")?
             .set_string(DEFAULT_VALUE_NAME, shell_open_command)
