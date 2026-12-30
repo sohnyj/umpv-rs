@@ -24,6 +24,9 @@ features = [
 ]
 version = "0.101.0"
 
+[dev-dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_System_Registry"] }
+
 [profile.release]
 codegen-units = 1
 lto = true

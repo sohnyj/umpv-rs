@@ -175,3 +175,6 @@ impl Pipe {
         Ok(SendOutcome::Sent { server_pid })
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -217,3 +217,6 @@ impl AsRef<str> for ShellOpenCommand {
         &self.0
     }
 }
+
+#[cfg(test)]
+mod tests;
