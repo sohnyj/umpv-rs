@@ -32,7 +32,7 @@ jobs:
         run: cargo install cargo-xwin
 
       - name: Clippy
-        run: cargo xwin clippy --release --target x86_64-pc-windows-msvc -- -D warnings
+        run: cargo xwin clippy --release --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 
       - name: Build
         run: cargo xwin build --release --target x86_64-pc-windows-msvc
@@ -48,3 +48,18 @@ jobs:
         with:
           name: umpv
           path: umpv-rs.7z
+
+  test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Test
+        run: cargo test
