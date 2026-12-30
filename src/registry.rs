@@ -217,3 +217,6 @@ pub(crate) fn unregister() -> Result<UnregisterOutcome, Error> {
     }
     Ok(unregistered)
 }
+
+#[cfg(test)]
+mod tests;
